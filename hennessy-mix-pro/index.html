@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Hennessy Mix Pro</title>
+<style>
+  :root{
+    --gold:#d4a24e; --gold-light:#f0c97a; --dark:#140d06; --panel:rgba(20,13,6,.82);
+    --ok:#5ecb7b; --bad:#e06060;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#140d06;font-family:'Segoe UI',system-ui,Arial,sans-serif;color:#f5e9d0;user-select:none;-webkit-user-select:none}
+  #scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:10;background:rgba(10,6,2,.72);backdrop-filter:blur(4px)}
+  .hidden{display:none!important}
+  h1{font-size:clamp(28px,6vw,52px);letter-spacing:.06em;color:var(--gold-light);text-transform:uppercase;text-shadow:0 2px 18px rgba(212,162,78,.45)}
+  .sub{margin-top:10px;font-size:clamp(14px,2.6vw,19px);max-width:560px;line-height:1.5;color:#e8d9b8}
+  .btn{margin-top:26px;padding:15px 44px;font-size:clamp(16px,3vw,21px);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1c1207;background:linear-gradient(180deg,var(--gold-light),var(--gold));border:none;border-radius:12px;cursor:pointer;box-shadow:0 6px 22px rgba(212,162,78,.35)}
+  .btn:active{transform:translateY(2px)}
+  .badge{display:inline-block;padding:6px 18px;border:1px solid var(--gold);border-radius:999px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-light);margin-bottom:18px}
+  /* HUD */
+  #hud{position:fixed;inset:0;z-index:5;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+  #topbar{display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px;gap:10px}
+  .panel{background:var(--panel);border:1px solid rgba(212,162,78,.35);border-radius:14px;padding:9px 14px}
+  #playerTag{font-size:15px;font-weight:700;letter-spacing:.05em;color:var(--gold-light)}
+  #stageTag{font-size:13px;margin-top:3px;color:#e8d9b8}
+  #recipe{font-size:12px;line-height:1.65;text-align:right}
+  #recipe b{color:var(--gold-light)}
+  #hintTag{position:absolute;left:50%;top:110px;transform:translateX(-50%);font-size:12.5px;padding:7px 16px;border-radius:999px;background:rgba(94,203,123,.15);border:1px solid rgba(94,203,123,.5);color:#9fe6b4;white-space:nowrap}
+  #mlTag{position:absolute;left:50%;top:150px;transform:translateX(-50%);font-size:22px;font-weight:800;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+  #bottombar{display:flex;flex-direction:column;align-items:center;gap:11px;padding:0 16px calc(16px + env(safe-area-inset-bottom))}
+  #actionBtn{pointer-events:auto;width:min(340px,86vw);padding:19px;font-size:18px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#1c1207;background:linear-gradient(180deg,var(--gold-light),var(--gold));border:none;border-radius:16px;box-shadow:0 6px 26px rgba(212,162,78,.4);cursor:pointer;touch-action:none}
+  #actionBtn:active{transform:scale(.97)}
+  #doneBtn{pointer-events:auto;padding:11px 32px;font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-light);background:transparent;border:1.5px solid var(--gold);border-radius:12px;cursor:pointer}
+  #ingName{font-size:15px;font-weight:700;color:var(--gold-light);letter-spacing:.03em;background:var(--panel);border:1px solid rgba(212,162,78,.35);border-radius:999px;padding:8px 20px}
+  #shakeTag{position:absolute;left:50%;top:190px;transform:translateX(-50%);font-size:14px;font-weight:700;color:#ffb35c;text-shadow:0 2px 8px rgba(0,0,0,.8);opacity:0;transition:opacity .2s}
+  /* result rows */
+  .rows{margin-top:16px;width:min(440px,88vw)}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;margin-top:8px;background:rgba(255,255,255,.05);border-radius:10px;font-size:14.5px}
+  .row .st{font-weight:800}
+  .ok{color:var(--ok)} .bad{color:var(--bad)}
+  #chip{width:120px;height:120px;border-radius:50%;margin:16px auto 0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1.35;text-transform:uppercase;color:#1c1207;background:radial-gradient(circle at 35% 30%,#ffe9b0,var(--gold) 70%);box-shadow:0 0 40px rgba(212,162,78,.6);border:4px dashed rgba(120,75,20,.55);animation:spin 6s linear infinite}
+  @keyframes spin{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- START -->
+<div id="screenStart" class="overlay">
+  <div class="badge">Festival Game</div>
+  <h1>Hennessy Mix Pro</h1>
+  <p class="sub">Соберите коктейль по точному рецепту: 3 кубика льда, 2 дольки лайма, 20 мл лимонного сиропа и 40 мл Hennessy VS. Одна попытка на игрока. Каждый четвёртый участник может выиграть фишку на бесплатный коктейль в баре!</p>
+  <button class="btn" id="startBtn">Начать раунд</button>
+</div>
+
+<!-- TURN -->
+<div id="screenTurn" class="overlay hidden">
+  <div class="badge" id="turnBadge">Игрок 1 из 4</div>
+  <h1 id="turnTitle">Ваш ход!</h1>
+  <p class="sub" id="turnSub"></p>
+  <button class="btn" id="turnBtn">Поехали</button>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <div class="panel">
+      <div id="playerTag">Игрок 1</div>
+      <div id="stageTag">Шаг 1/4</div>
+    </div>
+    <div class="panel" id="recipe"></div>
+  </div>
+  <div id="hintTag" class="hidden"></div>
+  <div id="mlTag" class="hidden"></div>
+  <div id="shakeTag">Рука дрогнула — упало два!</div>
+  <div id="bottombar">
+    <div id="ingName">Лёд</div>
+    <button id="actionBtn">Бросить кубик</button>
+    <button id="doneBtn">Дальше →</button>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="screenResult" class="overlay hidden">
+  <div class="badge" id="resBadge"></div>
+  <h1 id="resTitle"></h1>
+  <p class="sub" id="resSub"></p>
+  <div class="rows" id="resRows"></div>
+  <div id="chip" class="hidden">Бесплатный коктейль</div>
+  <button class="btn" id="resBtn">Следующий игрок</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ================= РЕЦЕПТ ================= */
+const STAGES = [
+  {key:'ice',    name:'Лёд',             type:'tap',  target:3,  unit:'кубика', btn:'Бросить кубик льда'},
+  {key:'lime',   name:'Лайм',            type:'tap',  target:2,  unit:'дольки', btn:'Добавить дольку лайма'},
+  {key:'syrup',  name:'Лимонный сироп',  type:'pour', target:20, mark:20, unit:'мл', color:0xf2cf5a, btn:'Держите, чтобы наливать'},
+  {key:'whisky', name:'Hennessy VS',     type:'pour', target:40, mark:40, unit:'мл', color:0xc4761e, btn:'Держите, чтобы наливать'},
+];
+const PLAYERS_PER_ROUND = 4;
+// Сложность: игроки 1–3 — рука «дрогает» (может упасть 2 шт), быстрый рваный налив, без счётчика мл, допуск ±3 мл.
+// Игрок 4 — всегда ровно 1 шт, медленный налив, счётчик мл + зелёная метка, допуск ±6 мл.
+const DIFF = {
+  hard:{doubleDrop:0.35, pourSpeed:20, jitter:true,  showMl:false, guide:false, tolMl:4},
+  easy:{doubleDrop:0,    pourSpeed:9,  jitter:false, showMl:true,  guide:true,  tolMl:7},
+};
+const ML_CAPACITY = 80; // визуальная ёмкость бокала в мл — 20 и 40 мл хорошо видны
+
+/* ================= СЦЕНА ================= */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a0f05);
+scene.fog = new THREE.Fog(0x1a0f05, 9, 24);
+const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 100);
+
+scene.add(new THREE.AmbientLight(0xffe6c0, 0.6));
+const key = new THREE.DirectionalLight(0xffdfae, 0.95); key.position.set(3,6,4); scene.add(key);
+const rim = new THREE.PointLight(0xd4a24e, 1.1, 12); rim.position.set(-3,3,-2); scene.add(rim);
+
+// барная стойка
+const table = new THREE.Mesh(
+  new THREE.BoxGeometry(12, 0.35, 5),
+  new THREE.MeshStandardMaterial({color:0x3a2413, roughness:0.55, metalness:0.15})
+);
+table.position.y = -0.18; scene.add(table);
+
+// фестивальные огни
+const festLights = new THREE.Group();
+for(let i=0;i<46;i++){
+  const s = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055+Math.random()*0.05, 8, 8),
+    new THREE.MeshBasicMaterial({color: Math.random()<.6?0xffd58a:0xff9a4d, transparent:true, opacity:.85})
+  );
+  s.position.set((Math.random()-0.5)*16, 2.2+Math.random()*3.2, -3.5-Math.random()*6);
+  s.userData.ph = Math.random()*Math.PI*2;
+  festLights.add(s);
+}
+scene.add(festLights);
+
+// стакан — строго по центру
+const GLASS_R = 0.62, GLASS_H = 1.7;
+const glass = new THREE.Mesh(
+  new THREE.CylinderGeometry(GLASS_R, GLASS_R*0.84, GLASS_H, 32, 1, true),
+  new THREE.MeshPhongMaterial({color:0xcfe4ee, transparent:true, opacity:0.10, shininess:120, specular:0xffffff, side:THREE.DoubleSide, depthWrite:false})
+);
+glass.position.set(0, GLASS_H/2, 0); glass.renderOrder = 10; scene.add(glass);
+const glassBottom = new THREE.Mesh(
+  new THREE.CylinderGeometry(GLASS_R*0.84, GLASS_R*0.84, 0.07, 32),
+  new THREE.MeshPhongMaterial({color:0xcfe4ee, transparent:true, opacity:0.18, depthWrite:false})
+);
+glassBottom.position.y = 0.035; glassBottom.renderOrder = 10; scene.add(glassBottom);
+
+const mlToH = ml => (ml/ML_CAPACITY)*GLASS_H;
+
+// жидкие слои: сироп + виски
+const liquidGroup = new THREE.Group(); scene.add(liquidGroup);
+function rAt(h){ const t=Math.min(h/GLASS_H,1); return GLASS_R*0.84 + (GLASS_R-GLASS_R*0.84)*t; }
+function rebuildLiquids(syrupMl, whiskyMl){
+  liquidGroup.clear();
+  let base = 0.07;
+  [[syrupMl, 0xf2cf5a, 0.92],[whiskyMl, 0xc4761e, 0.88]].forEach(([ml,color,op])=>{
+    if(ml<=0.2) { base += mlToH(ml); return; }
+    const h = mlToH(ml);
+    const m = new THREE.Mesh(
+      new THREE.CylinderGeometry(rAt(base+h)*0.94, rAt(base)*0.94, h, 28),
+      new THREE.MeshStandardMaterial({color, roughness:0.3, transparent:true, opacity:op, depthWrite:false})
+    );
+    m.position.y = base + h/2; m.renderOrder = 1;
+    liquidGroup.add(m);
+    base += h;
+  });
+  return base;
+}
+
+// кубики льда (с падением)
+const cubeGroup = new THREE.Group(); scene.add(cubeGroup);
+const iceMat = new THREE.MeshStandardMaterial({color:0xe8f5fb, roughness:0.12});
+function dropCube(){
+  const c = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.2,0.2), iceMat.clone());
+  const a = Math.random()*Math.PI*2, rr = Math.random()*GLASS_R*0.5;
+  const n = cubeGroup.children.length;
+  c.position.set(Math.cos(a)*rr, 2.6, Math.sin(a)*rr);
+  c.rotation.set(Math.random()*2,Math.random()*2,Math.random()*2);
+  c.userData = {vy:0, floorY:0.18 + Math.floor(n/4)*0.17 + Math.random()*0.04};
+  cubeGroup.add(c);
+}
+// дольки лайма
+const limeGroup = new THREE.Group(); scene.add(limeGroup);
+function dropLime(){
+  const g = new THREE.Group();
+  const flesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.17, 0.17, 0.07, 16, 1, false, 0, Math.PI*0.85),
+    new THREE.MeshStandardMaterial({color:0xb8e06a, roughness:0.5})
+  );
+  const peel = new THREE.Mesh(
+    new THREE.TorusGeometry(0.17, 0.025, 6, 12, Math.PI*0.85),
+    new THREE.MeshStandardMaterial({color:0x3f7d2a, roughness:0.6})
+  );
+  peel.rotation.x = Math.PI/2;
+  g.add(flesh, peel);
+  const a = Math.random()*Math.PI*2, rr = Math.random()*GLASS_R*0.4;
+  g.position.set(Math.cos(a)*rr, 2.6, Math.sin(a)*rr);
+  g.rotation.set(Math.random()*3, Math.random()*3, Math.random()*3);
+  g.userData = {vy:0, floorY:0.32 + limeGroup.children.length*0.15};
+  limeGroup.add(g);
+}
+
+// зелёная метка-подсказка (игрок 4)
+const guideRing = new THREE.Mesh(
+  new THREE.TorusGeometry(GLASS_R+0.06, 0.024, 8, 44),
+  new THREE.MeshBasicMaterial({color:0x5ecb7b})
+);
+guideRing.rotation.x = Math.PI/2; guideRing.visible=false; scene.add(guideRing);
+
+/* ===== мерная шкала (отсчёт от текущего уровня жидкости — каждый ингредиент меряется «со своего нуля») ===== */
+const LIQUID_BASE = 0.07;
+const scaleGroup = new THREE.Group(); scene.add(scaleGroup);
+// мерные кольца: 20 / 40 мл от начала налива текущего ингредиента
+[20,40].forEach(ml=>{
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(GLASS_R+0.02, 0.011, 6, 44),
+    new THREE.MeshBasicMaterial({color:0xf0c97a, transparent:true, opacity:0.6})
+  );
+  ring.rotation.x = Math.PI/2; ring.position.y = mlToH(ml);
+  scaleGroup.add(ring);
+});
+// боковая шкала с подписями мл
+(function(){
+  const cw=200, ch=760, scaleH = mlToH(50); // шкала до 50 мл
+  const cnv = document.createElement('canvas'); cnv.width=cw; cnv.height=ch;
+  const ctx = cnv.getContext('2d');
+  ctx.strokeStyle='rgba(240,201,122,.9)'; ctx.fillStyle='rgba(240,201,122,1)';
+  ctx.font='bold 46px Arial'; ctx.textBaseline='middle';
+  ctx.lineWidth=4;
+  ctx.beginPath(); ctx.moveTo(30, 2); ctx.lineTo(30, ch-2); ctx.stroke();
+  for(let ml=10; ml<=50; ml+=10){
+    const y = ch - (mlToH(ml)/scaleH)*ch;
+    const major = ml%20===0;
+    ctx.lineWidth = major?6:3;
+    ctx.beginPath(); ctx.moveTo(30,y); ctx.lineTo(major?85:60,y); ctx.stroke();
+    if(major) ctx.fillText(ml, 95, y);
+  }
+  const tex = new THREE.CanvasTexture(cnv);
+  const plane = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.52, scaleH),
+    new THREE.MeshBasicMaterial({map:tex, transparent:true, side:THREE.DoubleSide})
+  );
+  plane.position.set(-(GLASS_R+0.42), scaleH/2, 0.25);
+  scaleGroup.add(plane);
+})();
+scaleGroup.visible = false;
+
+// струя налива
+const stream = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.04,0.028,1,10),
+  new THREE.MeshBasicMaterial({color:0xc4761e, transparent:true, opacity:0.85})
+);
+stream.visible=false; scene.add(stream);
+
+// бутылка
+const bottle = new THREE.Group();
+const bBody = new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.23,0.68,20), new THREE.MeshStandardMaterial({color:0x2e1a0a, roughness:0.3, metalness:0.4}));
+const bNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.085,0.3,12), bBody.material.clone());
+bNeck.position.y=0.49; bottle.add(bBody,bNeck);
+bottle.position.set(1.4, 2.4, 0); scene.add(bottle);
+
+// камера: стакан по центру, чуть выше середины экрана
+function layoutCamera(){
+  const portrait = innerHeight > innerWidth;
+  camera.position.set(0, 1.55, portrait ? 5.6 : 4.4);
+  camera.lookAt(0, 0.95, 0);
+}
+function resize(){
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  layoutCamera();
+}
+addEventListener('resize', resize); resize();
+
+/* ================= СОСТОЯНИЕ ================= */
+const $ = id=>document.getElementById(id);
+let state = {
+  player:1, stage:0, phase:'start', pouring:false,
+  added:{ice:0, lime:0, syrup:0, whisky:0},
+};
+function diff(){ return state.player===PLAYERS_PER_ROUND ? DIFF.easy : DIFF.hard; }
+function stg(){ return STAGES[state.stage]; }
+
+function show(id){ ['screenStart','screenTurn','screenResult'].forEach(s=>$(s).classList.add('hidden')); if(id)$(id).classList.remove('hidden'); }
+function showHud(v){ $('hud').classList.toggle('hidden',!v); }
+
+const RECIPE_HTML = 'Рецепт:<br><b>3</b> кубика льда<br><b>2</b> дольки лайма<br><b>20 мл</b> лимонного сиропа<br><b>40 мл</b> Hennessy VS';
+
+function startTurn(){
+  state.stage=0; state.pouring=false;
+  state.added={ice:0,lime:0,syrup:0,whisky:0};
+  cubeGroup.clear(); limeGroup.clear(); rebuildLiquids(0,0);
+  $('playerTag').textContent = 'Игрок ' + state.player;
+  $('recipe').classList.add('hidden'); // во время раунда рецепт скрыт — собираем по памяти!
+  updateStageUI();
+  show(null); showHud(true); state.phase='play';
+}
+
+function baseLiquidY(){ // высота жидкости до текущего налива
+  return 0.07 + (state.stage>=3 ? mlToH(state.added.syrup) : 0);
+}
+
+function updateStageUI(){
+  const s = stg(), d = diff();
+  $('stageTag').textContent = `Шаг ${state.stage+1}/4`;
+  $('actionBtn').textContent = s.btn;
+  $('mlTag').classList.add('hidden');
+  guideRing.visible = false;
+  // шкала отсчитывает мл текущего ингредиента от его «нуля» (уровня жидкости)
+  scaleGroup.visible = s.type==='pour';
+  if(s.type==='pour') scaleGroup.position.y = baseLiquidY();
+
+  if(s.type==='tap'){
+    const cnt = state.added[s.key];
+    // без цифр — игрок собирает по памяти; у 4-го игрока счётчик-подсказка
+    $('ingName').textContent = d.guide ? `${s.name}: ${cnt} из ${s.target}` : s.name;
+    $('hintTag').classList.toggle('hidden', !d.guide);
+    $('hintTag').textContent = 'Подсказка: добавляйте ровно по одному';
+  } else {
+    stream.material.color.setHex(s.color);
+    $('ingName').textContent = d.guide
+      ? `${s.name}: ${s.target} мл — до отметки «${s.mark}»`
+      : s.name;
+    $('hintTag').classList.toggle('hidden', !d.guide);
+    $('hintTag').textContent = 'Подсказка: наливайте до зелёной метки';
+    if(d.showMl){
+      $('mlTag').classList.remove('hidden');
+      $('mlTag').textContent = Math.round(state.added[s.key]) + ' мл';
+    }
+    if(d.guide){
+      guideRing.position.y = baseLiquidY() + mlToH(s.target);
+      guideRing.visible = true;
+    }
+  }
+}
+
+let shakeTimer=null;
+function flashShake(){
+  $('shakeTag').style.opacity=1;
+  clearTimeout(shakeTimer);
+  shakeTimer=setTimeout(()=>$('shakeTag').style.opacity=0, 1200);
+}
+
+function doTap(){
+  const s = stg(), d = diff();
+  const double = Math.random() < d.doubleDrop;
+  const n = double ? 2 : 1;
+  for(let i=0;i<n;i++){
+    state.added[s.key]++;
+    if(s.key==='ice') dropCube(); else dropLime();
+  }
+  if(double) flashShake();
+  updateStageUI();
+}
+
+function nextStage(){
+  state.pouring=false; stream.visible=false;
+  if(state.stage<3){ state.stage++; updateStageUI(); }
+  else finishTurn();
+}
+
+function finishTurn(){
+  state.phase='result'; showHud(false); guideRing.visible=false; stream.visible=false; scaleGroup.visible=false;
+  const d = diff();
+  const checks = STAGES.map(s=>{
+    const v = state.added[s.key];
+    const ok = s.type==='tap' ? v===s.target : Math.abs(v-s.target)<=d.tolMl;
+    const shown = s.type==='tap' ? `${v} из ${s.target}` : `${Math.round(v)} мл (цель ${s.target})`;
+    return {name:s.name, ok, shown};
+  });
+  const win = checks.every(c=>c.ok);
+  $('resBadge').textContent = 'Игрок ' + state.player;
+  $('resRows').innerHTML = checks.map(c=>
+    `<div class="row"><span>${c.name}</span><span class="st ${c.ok?'ok':'bad'}">${c.shown} ${c.ok?'✓':'✗'}</span></div>`
+  ).join('');
+  const isFourth = state.player===PLAYERS_PER_ROUND;
+  if(win && isFourth){
+    $('resTitle').textContent='Идеальный микс!';
+    $('resSub').textContent='Пропорции подтверждены — вы выиграли фишку на бесплатный коктейль на баре!';
+    $('chip').classList.remove('hidden');
+  } else if(win){
+    $('resTitle').textContent='Отличный микс!';
+    $('resSub').textContent='Всё точно, но приз разыгрывается у каждого четвёртого участника. Передайте ход!';
+    $('chip').classList.add('hidden');
+  } else {
+    $('resTitle').textContent='Почти получилось!';
+    $('resSub').textContent='Рецепт не совпал — попытка была одна. Передайте ход следующему игроку!';
+    $('chip').classList.add('hidden');
+  }
+  $('resBtn').textContent = state.player<PLAYERS_PER_ROUND ? 'Следующий игрок' : 'Новый раунд';
+  show('screenResult');
+}
+
+function nextPlayer(){
+  state.player = state.player<PLAYERS_PER_ROUND ? state.player+1 : 1;
+  showTurnScreen();
+}
+function showTurnScreen(){
+  $('turnBadge').textContent = `Игрок ${state.player} из ${PLAYERS_PER_ROUND}`;
+  $('turnTitle').textContent = state.player===PLAYERS_PER_ROUND ? 'Счастливый четвёртый!' : 'Ваш ход!';
+  const note = state.player===PLAYERS_PER_ROUND
+    ? 'Вам помогут счётчики и зелёные метки на стакане. Соберите коктейль точно — и фишка ваша!'
+    : 'Запомните рецепт — во время хода он показан не будет. Одна попытка, всё по памяти!';
+  $('turnSub').innerHTML = note +
+    '<span style="display:block;margin-top:16px;padding:14px 22px;background:rgba(212,162,78,.12);border:1px solid rgba(212,162,78,.45);border-radius:14px;line-height:1.8;text-align:left">' +
+    RECIPE_HTML + '</span>';
+  show('screenTurn');
+}
+
+/* ================= УПРАВЛЕНИЕ ================= */
+const actionBtn = $('actionBtn');
+actionBtn.addEventListener('pointerdown', e=>{
+  e.preventDefault();
+  if(state.phase!=='play') return;
+  if(stg().type==='tap') doTap();
+  else state.pouring = true;
+});
+addEventListener('pointerup', ()=>{ state.pouring=false; });
+actionBtn.addEventListener('pointercancel', ()=>{ state.pouring=false; });
+addEventListener('keydown', e=>{ if(e.code==='Space' && state.phase==='play' && stg().type==='pour'){ e.preventDefault(); state.pouring=true; } });
+addEventListener('keyup', e=>{ if(e.code==='Space') state.pouring=false; });
+
+$('doneBtn').addEventListener('click', ()=>{ if(state.phase==='play') nextStage(); });
+$('startBtn').addEventListener('click', ()=>{ state.player=1; showTurnScreen(); });
+$('turnBtn').addEventListener('click', startTurn);
+$('resBtn').addEventListener('click', nextPlayer);
+
+/* ================= ЦИКЛ ================= */
+const clock = new THREE.Clock();
+function tick(){
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  festLights.children.forEach(s=>{ s.material.opacity = 0.55+0.35*Math.sin(t*2+s.userData.ph); });
+
+  // падение льда и лайма
+  [cubeGroup, limeGroup].forEach(grp=>{
+    grp.children.forEach(o=>{
+      if(o.position.y > o.userData.floorY){
+        o.userData.vy += 9.8*dt;
+        o.position.y = Math.max(o.position.y - o.userData.vy*dt, o.userData.floorY);
+        o.rotation.x += dt*2; o.rotation.z += dt*1.4;
+      }
+    });
+  });
+
+  // налив
+  if(state.pouring && state.phase==='play' && stg().type==='pour'){
+    const d = diff(), s = stg();
+    const speed = d.jitter ? d.pourSpeed*(0.65+0.7*Math.abs(Math.sin(t*3.3))) : d.pourSpeed;
+    const other = s.key==='syrup' ? state.added.whisky : state.added.syrup;
+    const maxMl = Math.max(ML_CAPACITY - 6 - other, 0); // не выше кромки бокала
+    state.added[s.key] = Math.min(state.added[s.key] + speed*dt, maxMl);
+    const top = rebuildLiquids(state.added.syrup, state.added.whisky);
+    if(d.showMl) $('mlTag').textContent = Math.round(state.added[s.key]) + ' мл';
+    stream.visible = true;
+    const streamTop = 2.3;
+    stream.scale.y = Math.max(streamTop - top, 0.2);
+    stream.position.set(0, top + (streamTop-top)/2, 0);
+    bottle.position.x += (0.5 - bottle.position.x)*0.2;
+    bottle.position.y += (2.55 - bottle.position.y)*0.2;
+    bottle.rotation.z += (-2.1 - bottle.rotation.z)*0.2;
+  } else {
+    stream.visible = false;
+    bottle.rotation.z += (0 - bottle.rotation.z)*0.1;
+    bottle.position.x += (1.4 - bottle.position.x)*0.1;
+    bottle.position.y += (2.4 - bottle.position.y)*0.1;
+  }
+
+  renderer.render(scene, camera);
+}
+rebuildLiquids(0,0);
+tick();
+</script>
+</body>
+</html>
